@@ -5,12 +5,19 @@ from ultralytics import YOLO
 import sqlite3
 from datetime import datetime, timedelta
 import os
+import sys
 import threading
 import time
+from pathlib import Path
 from PIL import Image
 from detection_logic import InstanceDetector, ComplianceChecker, SnapshotManager
 from database import Database
 import json
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from ppe_core.violation_store import ViolationStore
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'N/A'
@@ -22,9 +29,12 @@ streaming = False
 stream_lock = threading.Lock()
 dev_mode = False
 db = Database()
+violation_store = ViolationStore()
 instance_detector = InstanceDetector()
 compliance_checker = ComplianceChecker()
 snapshot_manager = SnapshotManager()
+TRACKER_CONFIG = 'bytetrack.yaml'
+MODEL_NAME = 'YOLOv8s-ByteTrack'
 
 SETTINGS_FILE = 'settings.json'
 DEFAULT_SETTINGS = {
@@ -69,6 +79,15 @@ def load_model():
     else:
         model = YOLO('yolov8n.pt')
 
+def get_box_track_id(box):
+    """Return ByteTrack id for a box when available."""
+    if getattr(box, 'id', None) is None:
+        return None
+    try:
+        return int(box.id[0])
+    except Exception:
+        return None
+
 def generate_frames():
     """Generate video frames with instance detection"""
     global camera, streaming, model, current_settings
@@ -90,7 +109,7 @@ def generate_frames():
                 time.sleep(0.1)
                 continue
             
-            results = model(frame)
+            results = model.track(frame, persist=True, tracker=TRACKER_CONFIG, verbose=False)
             
             all_detections = []
             for result in results:
@@ -100,11 +119,13 @@ def generate_frames():
                     conf = float(box.conf[0])
                     cls = int(box.cls[0])
                     class_name = model.names[cls]
+                    track_id = get_box_track_id(box)
                     
                     all_detections.append({
                         'class': class_name,
                         'confidence': conf,
-                        'bbox': [int(x1), int(y1), int(x2), int(y2)]
+                        'bbox': [int(x1), int(y1), int(x2), int(y2)],
+                        'track_id': track_id
                     })
             
             instance_result = instance_detector.process_detection(all_detections, dev_mode, current_settings)
@@ -126,6 +147,23 @@ def generate_frames():
                             detected_ppe=instance_result['detected_ppe'],
                             snapshot_path=snapshot_path
                         )
+                        violation_store.add_record(
+                            source_type='camera_stream',
+                            model_name=MODEL_NAME,
+                            original_path='',
+                            result_path=snapshot_path,
+                            track_id=instance_result.get('primary_track_id'),
+                            is_violation=True,
+                            missing_ppe=instance_result['missing_ppe'],
+                            detections=[
+                                {
+                                    'class_name': item['class'],
+                                    'confidence': round(item['confidence'], 4),
+                                    'track_id': item.get('track_id')
+                                }
+                                for item in all_detections
+                            ],
+                        )
                         last_snapshot_time = current_time
             
             if not is_compliant and instance_result['has_person']:
@@ -144,7 +182,7 @@ def generate_frames():
                     socketio.emit('alert', {
                         'timestamp': datetime.now().isoformat(),
                         'type': 'NON_COMPLIANCE',
-                        'description': 'PPE non-compliance detected',
+                        'description': f"PPE non-compliance detected for track {instance_result.get('primary_track_id') or 'unknown'}",
                         'dev_mode': dev_mode
                     })
                     last_alert_time = current_time

@@ -557,6 +557,14 @@
                     '<i class="fas fa-times-circle" style="color: var(--accent-red);"></i>';
                 
                 let ppeHtml = '';
+                if (details.person_track_ids && details.person_track_ids.length > 0) {
+                    ppeHtml += '<div style="margin-top: 8px;">Tracked IDs: ';
+                    ppeHtml += details.person_track_ids.map(trackId =>
+                        `<span class="ppe-badge">#${trackId}</span>`
+                    ).join('');
+                    ppeHtml += '</div>';
+                }
+
                 if (details.detected_ppe.length > 0) {
                     ppeHtml += '<div style="margin-top: 8px;">Detected: ';
                     ppeHtml += details.detected_ppe.map(ppe => 
@@ -576,7 +584,7 @@
                 personsDiv.innerHTML = `
                     <div class="person-details ${details.is_compliant ? '' : 'non-compliant'}">
                         <div style="font-weight: 600; font-size: 14px;">
-                            ${statusIcon} Current Detection
+                            ${statusIcon} Current Detection ${details.primary_track_id ? `(Track #${details.primary_track_id})` : ''}
                         </div>
                         ${ppeHtml}
                     </div>

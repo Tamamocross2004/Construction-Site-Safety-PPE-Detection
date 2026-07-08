@@ -5,3 +5,4 @@ ultralytics
 Pillow
 python-socketio
 eventlet
+lap>=0.5.12

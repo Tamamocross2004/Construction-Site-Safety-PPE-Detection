@@ -4,6 +4,9 @@ import numpy as np
 import os
 import json
 
+
+MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 class InstanceDetector:
     """Detect PPE compliance per instance with configurable settings"""
     
@@ -29,7 +32,7 @@ class InstanceDetector:
     
     def _load_serial_counter(self):
         """Load the serial counter from file, reset if new day"""
-        counter_file = 'instance_counter.json'
+        counter_file = os.path.join(MODULE_DIR, 'instance_counter.json')
         today = datetime.now().strftime('%m_%d_%Y')
         
         try:
@@ -49,7 +52,7 @@ class InstanceDetector:
     
     def _save_serial_counter(self):
         """Save the serial counter to file"""
-        counter_file = 'instance_counter.json'
+        counter_file = os.path.join(MODULE_DIR, 'instance_counter.json')
         today = datetime.now().strftime('%m_%d_%Y')
         
         try:
@@ -85,6 +88,12 @@ class InstanceDetector:
             self.update_settings(settings)
         
         has_person = any(d['class'].lower() == 'person' for d in all_detections)
+        person_track_ids = sorted({
+            d.get('track_id')
+            for d in all_detections
+            if d['class'].lower() == 'person' and d.get('track_id') is not None
+        })
+        primary_track_id = person_track_ids[0] if person_track_ids else None
         
         if not has_person:
             self.pending_non_compliant = False
@@ -105,7 +114,10 @@ class InstanceDetector:
                 'is_compliant': True,
                 'missing_ppe': [],
                 'detected_ppe': [],
-                'should_capture': False
+                'should_capture': False,
+                'person_track_ids': [],
+                'primary_track_id': None,
+                'tracked_person_count': 0
             }
         
         self.last_activity_time = current_time
@@ -198,7 +210,10 @@ class InstanceDetector:
                 'is_compliant': False,
                 'missing_ppe': missing_ppe,
                 'detected_ppe': filtered_detected_ppe,
-                'should_capture': True
+                'should_capture': True,
+                'person_track_ids': person_track_ids,
+                'primary_track_id': primary_track_id,
+                'tracked_person_count': len(person_track_ids)
             }
         else:
             if self.in_non_compliant_period:
@@ -215,7 +230,10 @@ class InstanceDetector:
                 'is_compliant': True,
                 'missing_ppe': [],
                 'detected_ppe': filtered_detected_ppe,
-                'should_capture': False
+                'should_capture': False,
+                'person_track_ids': person_track_ids,
+                'primary_track_id': primary_track_id,
+                'tracked_person_count': len(person_track_ids)
             }
 
     def get_next_snapshot_filename(self):
