@@ -130,6 +130,62 @@ class ViolationStore:
             "avg_detection_count": round(float(row["avg_detection_count"] or 0), 1),
         }
 
+    def missing_ppe_distribution(self):
+        counts = {}
+        for row in self.recent_records(limit=1000):
+            for ppe_name in row["missing_ppe"]:
+                counts[ppe_name] = counts.get(ppe_name, 0) + 1
+        return [
+            {"name": name, "count": count}
+            for name, count in sorted(counts.items(), key=lambda item: item[1], reverse=True)
+        ]
+
+    def source_distribution(self):
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT source_type, COUNT(*) AS count
+                FROM violation_records
+                GROUP BY source_type
+                ORDER BY count DESC
+                """
+            ).fetchall()
+        return [{"name": row["source_type"], "count": row["count"]} for row in rows]
+
+    def daily_trend(self, days=7):
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    substr(created_at, 1, 10) AS day,
+                    COUNT(*) AS total_count,
+                    COALESCE(SUM(is_violation), 0) AS violation_count
+                FROM violation_records
+                GROUP BY day
+                ORDER BY day DESC
+                LIMIT ?
+                """,
+                (days,),
+            ).fetchall()
+        data = [
+            {
+                "day": row["day"],
+                "total_count": int(row["total_count"]),
+                "violation_count": int(row["violation_count"]),
+            }
+            for row in rows
+        ]
+        return list(reversed(data))
+
+    def dashboard_data(self):
+        return {
+            "summary": self.summary(),
+            "missing_ppe_distribution": self.missing_ppe_distribution(),
+            "source_distribution": self.source_distribution(),
+            "daily_trend": self.daily_trend(),
+            "recent_records": self.recent_records(limit=12),
+        }
+
     def _row_to_dict(self, row):
         data = dict(row)
         data["is_violation"] = bool(data["is_violation"])

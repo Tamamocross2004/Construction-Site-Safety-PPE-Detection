@@ -4,7 +4,7 @@ import time
 from uuid import uuid4
 
 import cv2
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from ultralytics import YOLO
 from werkzeug.utils import secure_filename
 
@@ -107,6 +107,16 @@ def index():
         detections=detections,
         inference_ms=inference_ms,
     )
+
+
+@app.route("/dashboard")
+def dashboard():
+    return render_template("dashboard.html", data=violation_store.dashboard_data())
+
+
+@app.route("/api/dashboard")
+def dashboard_api():
+    return jsonify(violation_store.dashboard_data())
 
     return render_template(
         "index.html",

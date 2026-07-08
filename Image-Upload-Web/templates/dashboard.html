@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PPE 统计面板</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --ink: #18202a;
+      --muted: #637083;
+      --line: #d8dee8;
+      --accent: #176b87;
+      --accent-soft: #e7f2f5;
+      --bad: #b35c00;
+      --ok: #1f8a5b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .wrap {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      min-height: 72px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    main {
+      padding: 28px 0 44px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .metric,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .metric {
+      padding: 16px;
+      min-height: 108px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 12px;
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    h2 {
+      margin: 0 0 16px;
+      font-size: 18px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 112px 1fr 42px;
+      gap: 10px;
+      align-items: center;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+
+    .bar {
+      height: 12px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1f5;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      min-width: 2px;
+      border-radius: inherit;
+      background: var(--accent);
+    }
+
+    .bad-bar span {
+      background: var(--bad);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge-ok {
+      background: #e8f6ef;
+      color: var(--ok);
+    }
+
+    .badge-bad {
+      background: #fff0e5;
+      color: var(--bad);
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 980px) {
+      .stats,
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 18px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <h1>PPE 可视化统计面板</h1>
+      <a href="{{ url_for('index') }}">返回图片检测</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <section class="stats">
+        <div class="metric">
+          <span>总检测记录</span>
+          <strong>{{ data.summary.total_records }}</strong>
+        </div>
+        <div class="metric">
+          <span>违规记录</span>
+          <strong>{{ data.summary.violation_records }}</strong>
+        </div>
+        <div class="metric">
+          <span>合规记录</span>
+          <strong>{{ data.summary.compliant_records }}</strong>
+        </div>
+        <div class="metric">
+          <span>合规率</span>
+          <strong>{{ data.summary.compliance_rate }}%</strong>
+        </div>
+        <div class="metric">
+          <span>平均推理耗时</span>
+          <strong>{{ data.summary.avg_inference_ms }} ms</strong>
+        </div>
+      </section>
+
+      <section class="grid">
+        <div class="panel">
+          <h2>缺失 PPE 分布</h2>
+          {% set max_missing = data.missing_ppe_distribution | map(attribute='count') | max | default(0) %}
+          {% for item in data.missing_ppe_distribution %}
+            <div class="bar-row">
+              <span>{{ item.name }}</span>
+              <div class="bar bad-bar">
+                <span style="width: {{ (item.count / max_missing * 100) if max_missing else 0 }}%"></span>
+              </div>
+              <strong>{{ item.count }}</strong>
+            </div>
+          {% else %}
+            <p class="empty">暂无违规类型数据。</p>
+          {% endfor %}
+        </div>
+
+        <div class="panel">
+          <h2>近 7 日检测趋势</h2>
+          {% set max_total = data.daily_trend | map(attribute='total_count') | max | default(0) %}
+          {% for item in data.daily_trend %}
+            <div class="bar-row">
+              <span>{{ item.day }}</span>
+              <div class="bar">
+                <span style="width: {{ (item.total_count / max_total * 100) if max_total else 0 }}%"></span>
+              </div>
+              <strong>{{ item.violation_count }}/{{ item.total_count }}</strong>
+            </div>
+          {% else %}
+            <p class="empty">暂无趋势数据。</p>
+          {% endfor %}
+        </div>
+
+        <div class="panel">
+          <h2>数据来源</h2>
+          {% set max_source = data.source_distribution | map(attribute='count') | max | default(0) %}
+          {% for item in data.source_distribution %}
+            <div class="bar-row">
+              <span>{{ item.name }}</span>
+              <div class="bar">
+                <span style="width: {{ (item.count / max_source * 100) if max_source else 0 }}%"></span>
+              </div>
+              <strong>{{ item.count }}</strong>
+            </div>
+          {% else %}
+            <p class="empty">暂无来源数据。</p>
+          {% endfor %}
+        </div>
+
+        <div class="panel">
+          <h2>最近检测记录</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>模型</th>
+                <th>状态</th>
+                <th>缺失 PPE</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for record in data.recent_records %}
+                <tr>
+                  <td>{{ record.created_at }}</td>
+                  <td>{{ record.model_name }}</td>
+                  <td>
+                    {% if record.is_violation %}
+                      <span class="badge badge-bad">违规</span>
+                    {% else %}
+                      <span class="badge badge-ok">合规</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ record.missing_ppe | join(", ") if record.missing_ppe else "-" }}</td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="4" class="empty">暂无检测记录。</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
