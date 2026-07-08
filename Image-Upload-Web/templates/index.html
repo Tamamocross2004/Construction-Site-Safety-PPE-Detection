@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PPE 图片检测</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --ink: #18202a;
+      --muted: #637083;
+      --line: #d8dee8;
+      --accent: #176b87;
+      --accent-strong: #0f4d61;
+      --ok: #1f8a5b;
+      --warn: #b35c00;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    .wrap {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 72px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .model-note {
+      color: var(--muted);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    main {
+      padding: 28px 0 40px;
+    }
+
+    .tool-panel {
+      display: grid;
+      grid-template-columns: minmax(280px, 360px) 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .upload-panel,
+    .result-panel,
+    .empty-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .upload-panel {
+      padding: 20px;
+      position: sticky;
+      top: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px dashed #9ca8b8;
+      border-radius: 6px;
+      background: #fbfcfd;
+      color: var(--ink);
+    }
+
+    button {
+      width: 100%;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 6px;
+      padding: 12px 14px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-strong);
+    }
+
+    .flash {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #fff3df;
+      color: var(--warn);
+      border: 1px solid #ffd7a1;
+      font-size: 14px;
+    }
+
+    .hint {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .result-panel {
+      overflow: hidden;
+    }
+
+    .result-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .filename {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+
+    figure {
+      margin: 0;
+      background: #ffffff;
+      min-width: 0;
+    }
+
+    figcaption {
+      padding: 12px 14px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--line);
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      max-height: 560px;
+      object-fit: contain;
+      background: #eef1f5;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      border: 1px solid #c8d5dd;
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: #f8fbfc;
+      color: var(--accent-strong);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .confidence {
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    .empty-panel {
+      min-height: 420px;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 880px) {
+      .tool-panel,
+      .summary,
+      .image-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .upload-panel {
+        position: static;
+      }
+
+      .topbar,
+      .result-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .model-note,
+      .filename {
+        text-align: left;
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <h1>PPE 图片检测</h1>
+      <div class="model-note">YOLOv8s construction safety model</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap tool-panel">
+      <section class="upload-panel">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <p class="flash">{{ message }}</p>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" enctype="multipart/form-data">
+          <label for="image">选择待检测图片</label>
+          <input id="image" name="image" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,image/*" required>
+          <button type="submit">开始检测</button>
+        </form>
+        <p class="hint">支持 JPG、PNG、WEBP、BMP，单张图片不超过 16MB。</p>
+      </section>
+
+      {% if result_url %}
+        <section class="result-panel">
+          <div class="result-head">
+            <h2>检测结果</h2>
+            <div class="filename">{{ filename }}</div>
+          </div>
+
+          <div class="image-grid">
+            <figure>
+              <figcaption>原图</figcaption>
+              <img src="{{ original_url }}" alt="原图">
+            </figure>
+            <figure>
+              <figcaption>标注图</figcaption>
+              <img src="{{ result_url }}" alt="检测结果">
+            </figure>
+          </div>
+
+          <div class="summary">
+            <section>
+              <p class="section-title">类别统计</p>
+              <div class="chips">
+                {% if class_counts %}
+                  {% for name, count in class_counts.items() %}
+                    <span class="chip">{{ name }} x {{ count }}</span>
+                  {% endfor %}
+                {% else %}
+                  <span class="chip">未检测到目标</span>
+                {% endif %}
+              </div>
+            </section>
+
+            <section>
+              <p class="section-title">检测明细</p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>类别</th>
+                    <th>置信度</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in detections %}
+                    <tr>
+                      <td>{{ item.class_name }}</td>
+                      <td class="confidence">{{ item.confidence }}%</td>
+                    </tr>
+                  {% else %}
+                    <tr>
+                      <td colspan="2">暂无检测框</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </section>
+      {% else %}
+        <section class="empty-panel">
+          <div>上传图片后，这里会显示原图、标注图和检测明细。</div>
+        </section>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>

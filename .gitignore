@@ -4,5 +4,9 @@
 /Model-Deployment/detections.db
 /Model-Deployment/settings.json
 /Model-Deployment/instance_counter.json
+/Model-Deployment/*.log
+/Model-Testing/runs
+/Image-Upload-Web/static/uploads
+/Image-Upload-Web/static/results
 *.pyc
 bugs.txt
