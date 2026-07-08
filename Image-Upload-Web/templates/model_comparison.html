@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOLO 模型对比</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --ink: #18202a;
+      --muted: #637083;
+      --line: #d8dee8;
+      --accent: #176b87;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .wrap {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      min-height: 72px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    main {
+      padding: 28px 0 44px;
+    }
+
+    .panel {
+      margin-bottom: 20px;
+      padding: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .upload-row {
+      display: grid;
+      grid-template-columns: 1fr 160px;
+      gap: 12px;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px dashed #9ca8b8;
+      border-radius: 6px;
+      background: #fbfcfd;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hint {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 11px 8px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      border: 1px solid #c8d5dd;
+      border-radius: 999px;
+      padding: 5px 8px;
+      background: #f8fbfc;
+      color: #0f4d61;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .preview {
+      width: min(100%, 640px);
+      max-height: 360px;
+      object-fit: contain;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #eef1f5;
+    }
+
+    @media (max-width: 760px) {
+      .topbar,
+      .upload-row {
+        align-items: flex-start;
+        grid-template-columns: 1fr;
+        flex-direction: column;
+      }
+
+      button {
+        min-height: 42px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <h1>YOLOv8s / YOLO11n 模型对比</h1>
+      <div>
+        <a href="{{ url_for('index') }}">图片检测</a>
+        <span> · </span>
+        <a href="{{ url_for('dashboard') }}">统计面板</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <section class="panel">
+        <form method="post" enctype="multipart/form-data">
+          <div class="upload-row">
+            <input name="image" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,image/*">
+            <button type="submit">重新对比</button>
+          </div>
+        </form>
+        <p class="hint">当前图片：{{ filename }}；未上传时使用样例：{{ sample_path }}</p>
+        {% if image_url %}
+          <p><img class="preview" src="{{ image_url }}" alt="对比图片"></p>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <table>
+          <thead>
+            <tr>
+              <th>模型</th>
+              <th>说明</th>
+              <th>大小</th>
+              <th>加载耗时</th>
+              <th>推理耗时</th>
+              <th>检测数</th>
+              <th>类别统计</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in comparisons %}
+              <tr>
+                <td>
+                  <strong>{{ item.name }}</strong>
+                  <p class="hint">{{ item.path }}</p>
+                </td>
+                <td>{{ item.note }}</td>
+                <td>{{ item.size_mb }} MB</td>
+                <td>{{ item.load_ms }} ms</td>
+                <td>
+                  {{ item.total_predict_ms }} ms
+                  <p class="hint">pre {{ item.preprocess_ms }} / infer {{ item.inference_ms }} / post {{ item.postprocess_ms }}</p>
+                </td>
+                <td>{{ item.detection_count }}</td>
+                <td>
+                  <div class="chips">
+                    {% for name, count in item.class_counts.items() %}
+                      <span class="chip">{{ name }} x {{ count }}</span>
+                    {% else %}
+                      <span class="chip">无检测框</span>
+                    {% endfor %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -14,6 +14,7 @@ PROJECT_ROOT = APP_DIR.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from ppe_core.violation_store import ViolationStore
+from ppe_core.model_comparison import compare_models
 
 MODEL_PATH = PROJECT_ROOT / "Model-Training" / "Outputs" / "runs" / "detect" / "yolov8s_ppe_css_200_epochs" / "weights" / "best.pt"
 UPLOAD_DIR = APP_DIR / "static" / "uploads"
@@ -117,6 +118,40 @@ def dashboard():
 @app.route("/api/dashboard")
 def dashboard_api():
     return jsonify(violation_store.dashboard_data())
+
+
+@app.route("/model-comparison", methods=["GET", "POST"])
+def model_comparison():
+    sample_image = PROJECT_ROOT / "Model-Training" / "Dataset" / "test" / "images" / "ppe_1073_jpg.rf.72ea8a293a4f3e1135219e33701b1099.jpg"
+    image_path = sample_image
+    image_url = None
+    filename = sample_image.name
+
+    if request.method == "POST":
+        uploaded_file = request.files.get("image")
+        if uploaded_file and uploaded_file.filename and is_allowed_file(uploaded_file.filename):
+            original_name = secure_filename(uploaded_file.filename)
+            suffix = Path(original_name).suffix.lower()
+            file_id = uuid4().hex
+            image_path = UPLOAD_DIR / f"compare_{file_id}{suffix}"
+            uploaded_file.save(image_path)
+            filename = original_name
+            image_url = url_for("static", filename=f"uploads/{image_path.name}")
+        elif uploaded_file and uploaded_file.filename:
+            flash("模型对比仅支持 JPG、PNG、WEBP 或 BMP 图片。")
+            return redirect(url_for("model_comparison"))
+
+    if image_url is None:
+        image_url = url_for("static", filename=f"uploads/{image_path.name}") if image_path.is_relative_to(APP_DIR / "static" / "uploads") else None
+
+    comparisons = compare_models(image_path)
+    return render_template(
+        "model_comparison.html",
+        comparisons=comparisons,
+        filename=filename,
+        image_url=image_url,
+        sample_path=str(sample_image.relative_to(PROJECT_ROOT)),
+    )
 
     return render_template(
         "index.html",
