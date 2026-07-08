@@ -109,6 +109,19 @@ def index():
         inference_ms=inference_ms,
     )
 
+    return render_template(
+        "index.html",
+        original_url=url_for("static", filename=f"uploads/{upload_path.name}"),
+        result_url=url_for("static", filename=f"results/{result_path.name}"),
+        detections=detections,
+        class_counts=class_counts,
+        filename=original_name,
+        missing_ppe=missing_ppe,
+        is_violation=is_violation,
+        record_id=record_id,
+        inference_ms=inference_ms,
+    )
+
 
 @app.route("/dashboard")
 def dashboard():
@@ -151,19 +164,6 @@ def model_comparison():
         filename=filename,
         image_url=image_url,
         sample_path=str(sample_image.relative_to(PROJECT_ROOT)),
-    )
-
-    return render_template(
-        "index.html",
-        original_url=url_for("static", filename=f"uploads/{upload_path.name}"),
-        result_url=url_for("static", filename=f"results/{result_path.name}"),
-        detections=detections,
-        class_counts=class_counts,
-        filename=original_name,
-        missing_ppe=missing_ppe,
-        is_violation=is_violation,
-        record_id=record_id,
-        inference_ms=inference_ms,
     )
 
 
