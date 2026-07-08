@@ -1,4 +1,6 @@
 from pathlib import Path
+import sys
+import time
 from uuid import uuid4
 
 import cv2
@@ -9,10 +11,21 @@ from werkzeug.utils import secure_filename
 
 APP_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = APP_DIR.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from ppe_core.violation_store import ViolationStore
+
 MODEL_PATH = PROJECT_ROOT / "Model-Training" / "Outputs" / "runs" / "detect" / "yolov8s_ppe_css_200_epochs" / "weights" / "best.pt"
 UPLOAD_DIR = APP_DIR / "static" / "uploads"
 RESULT_DIR = APP_DIR / "static" / "results"
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+MODEL_NAME = "YOLOv8s"
+REQUIRED_PPE = {"helmet": True, "vest": True, "mask": False}
+NEGATIVE_CLASS_TO_PPE = {
+    "NO-Hardhat": "helmet",
+    "NO-Safety Vest": "vest",
+    "NO-Mask": "mask",
+}
 
 app = Flask(__name__)
 app.secret_key = "ppe-image-upload-demo"
@@ -22,10 +35,20 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
 model = YOLO(MODEL_PATH)
+violation_store = ViolationStore()
 
 
 def is_allowed_file(filename):
     return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
+
+
+def collect_missing_ppe(detections):
+    missing = []
+    for item in detections:
+        ppe_name = NEGATIVE_CLASS_TO_PPE.get(item["class_name"])
+        if ppe_name and REQUIRED_PPE.get(ppe_name, False) and ppe_name not in missing:
+            missing.append(ppe_name)
+    return missing
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -50,7 +73,9 @@ def index():
 
     uploaded_file.save(upload_path)
 
+    start_time = time.perf_counter()
     results = model.predict(str(upload_path), conf=0.25, verbose=False)
+    inference_ms = round((time.perf_counter() - start_time) * 1000, 1)
     result = results[0]
     annotated_frame = result.plot()
     cv2.imwrite(str(result_path), annotated_frame)
@@ -61,13 +86,27 @@ def index():
         detections.append(
             {
                 "class_name": result.names[class_id],
-                "confidence": round(float(box.conf[0]) * 100, 1),
+                "confidence": round(float(box.conf[0]), 4),
+                "confidence_pct": round(float(box.conf[0]) * 100, 1),
             }
         )
 
     class_counts = {}
     for item in detections:
         class_counts[item["class_name"]] = class_counts.get(item["class_name"], 0) + 1
+
+    missing_ppe = collect_missing_ppe(detections)
+    is_violation = len(missing_ppe) > 0
+    record_id = violation_store.add_record(
+        source_type="image_upload",
+        model_name=MODEL_NAME,
+        original_path=upload_path.relative_to(PROJECT_ROOT),
+        result_path=result_path.relative_to(PROJECT_ROOT),
+        is_violation=is_violation,
+        missing_ppe=missing_ppe,
+        detections=detections,
+        inference_ms=inference_ms,
+    )
 
     return render_template(
         "index.html",
@@ -76,6 +115,10 @@ def index():
         detections=detections,
         class_counts=class_counts,
         filename=original_name,
+        missing_ppe=missing_ppe,
+        is_violation=is_violation,
+        record_id=record_id,
+        inference_ms=inference_ms,
     )
 
 

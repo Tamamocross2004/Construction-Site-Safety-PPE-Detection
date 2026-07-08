@@ -245,6 +245,25 @@
       font-weight: 700;
     }
 
+    .status {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .status-ok {
+      background: #e8f6ef;
+      color: #176441;
+    }
+
+    .status-bad {
+      background: #fff0e5;
+      color: #9a4700;
+    }
+
     .empty-panel {
       min-height: 420px;
       display: grid;
@@ -310,7 +329,14 @@
         <section class="result-panel">
           <div class="result-head">
             <h2>检测结果</h2>
-            <div class="filename">{{ filename }}</div>
+            <div class="filename">
+              {{ filename }}
+              {% if is_violation %}
+                <span class="status status-bad">发现违规</span>
+              {% else %}
+                <span class="status status-ok">未发现违规</span>
+              {% endif %}
+            </div>
           </div>
 
           <div class="image-grid">
@@ -336,6 +362,10 @@
                   <span class="chip">未检测到目标</span>
                 {% endif %}
               </div>
+              <p class="hint">记录 ID：{{ record_id }}，推理耗时：{{ inference_ms }} ms</p>
+              {% if missing_ppe %}
+                <p class="hint">缺失 PPE：{{ missing_ppe | join(", ") }}</p>
+              {% endif %}
             </section>
 
             <section>
@@ -351,7 +381,7 @@
                   {% for item in detections %}
                     <tr>
                       <td>{{ item.class_name }}</td>
-                      <td class="confidence">{{ item.confidence }}%</td>
+                      <td class="confidence">{{ item.confidence_pct }}%</td>
                     </tr>
                   {% else %}
                     <tr>
